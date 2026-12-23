@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum PhotoVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id             Int              @id @default(autoincrement())
+  username       String           @unique @db.VarChar(50)
+  email          String           @unique @db.VarChar(191)
+  passwordHash   String
+  fullName       String?          @db.VarChar(120)
+  bio            String?          @db.Text
+  location       String?          @db.VarChar(120)
+  website        String?          @db.VarChar(255)
+  avatar         String?          @db.VarChar(500)
+  avatarPublicId String?          @db.VarChar(255)
+  role           UserRole         @default(USER)
+  isSuspended    Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  photos         Photo[]
+  comments       Comment[]
+  likes          Like[]
+  collections    Collection[]
+  following      Follow[]         @relation("Following")
+  followers      Follow[]         @relation("Followers")
+  reports        Report[]
+  entries        ChallengeEntry[]
+
+  @@index([createdAt])
+  @@index([role])
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(80)
+  slug        String   @unique @db.VarChar(80)
+  description String?  @db.VarChar(255)
+  coverImage  String?  @db.VarChar(500)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  photos      Photo[]
+}
+
+model Photo {
+  id          Int               @id @default(autoincrement())
+  userId      Int
+  categoryId  Int?
+  title       String            @db.VarChar(160)
+  description String?           @db.Text
+  imageUrl    String            @db.VarChar(500)
+  publicId    String            @unique @db.VarChar(255)
+  tags        String?           @db.VarChar(500)
+  width       Int?
+  height      Int?
+  views       Int               @default(0)
+  isFeatured  Boolean           @default(false)
+  visibility  PhotoVisibility   @default(PUBLIC)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  likes       Like[]
+  comments    Comment[]
+  collections CollectionPhoto[]
+  entries     ChallengeEntry[]
+  reports     Report[]
+
+  @@index([userId])
+  @@index([categoryId])
+  @@index([visibility, createdAt])
+  @@index([isFeatured])
+}
+
+model Like {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  photoId   Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photo     Photo    @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, photoId])
+  @@index([photoId])
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  photoId   Int
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photo     Photo    @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@index([photoId, createdAt])
+  @@index([userId])
+}
+
+model Follow {
+  id          Int      @id @default(autoincrement())
+  followerId  Int
+  followingId Int
+  createdAt   DateTime @default(now())
+  follower    User     @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("Followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model Collection {
+  id          Int               @id @default(autoincrement())
+  userId      Int
+  name        String            @db.VarChar(120)
+  description String?           @db.Text
+  isPublic    Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photos      CollectionPhoto[]
+
+  @@index([userId])
+  @@index([isPublic])
+}
+
+model CollectionPhoto {
+  collectionId Int
+  photoId      Int
+  createdAt    DateTime   @default(now())
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  photo        Photo      @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, photoId])
+  @@index([photoId])
+}
+
+model Challenge {
+  id          Int              @id @default(autoincrement())
+  title       String           @db.VarChar(160)
+  theme       String           @db.VarChar(120)
+  description String           @db.Text
+  coverImage  String?          @db.VarChar(500)
+  startDate   DateTime
+  endDate     DateTime
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  entries     ChallengeEntry[]
+
+  @@index([startDate, endDate])
+}
+
+model ChallengeEntry {
+  id          Int       @id @default(autoincrement())
+  challengeId Int
+  photoId     Int
+  userId      Int
+  createdAt   DateTime  @default(now())
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  photo       Photo     @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, photoId])
+  @@index([challengeId])
+  @@index([userId])
+  @@index([photoId])
+}
+
+model Report {
+  id         Int          @id @default(autoincrement())
+  reporterId Int
+  photoId    Int
+  reason     String       @db.Text
+  status     ReportStatus @default(PENDING)
+  adminNote  String?      @db.Text
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  reporter   User         @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  photo      Photo        @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([photoId])
+  @@index([reporterId])
+}
