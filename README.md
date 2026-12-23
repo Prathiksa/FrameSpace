@@ -138,7 +138,7 @@ npm run dev
 1. Push this repository to GitHub.
 2. In Render, choose **New → Blueprint** and select the repo (it reads `render.yaml`), **or** create a Web Service manually with:
    - **Root Directory**: `server`
-   - **Build Command**: `npm ci && npx prisma generate && npm run build`
+   - **Build Command**: `npm ci --include=dev && npm run build`
    - **Start Command**: `npx prisma migrate deploy && npm run start:prod`
    - **Health Check Path**: `/api/health`
 3. Set the required environment variables in Render Dashboard:
